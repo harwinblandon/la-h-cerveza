@@ -5,6 +5,7 @@ import { exportBeerXml, importBeerXml } from './beerxml';
 import { BUILTIN_CATALOG as C, byId } from './catalog';
 import { computeRecipeStats } from './calc/recipeStats';
 import { generateFromStyle } from './recipeFactory';
+import { analyzeRecipe } from './suggest/analysis';
 
 const ba = (id: string) => byId(C.styles, id)!;
 
@@ -45,5 +46,43 @@ describe('guía de estilos Brewers Association 2026', () => {
     expect(xml).toContain('<STYLE_GUIDE>Brewers Association 2026</STYLE_GUIDE>');
     const back = importBeerXml(xml, C, DEFAULT_EQUIPMENT[0]);
     expect(back.recipes[0].styleId).toBe('ba-hazy-ipa');
+  });
+});
+
+describe('maltas de las IPA', () => {
+  const make = (id: string, store?: string, tuning?: { srmPos?: number; ogPos?: number }) => {
+    const style = ba(id);
+    const recipe = generateFromStyle({ style, equipment: DEFAULT_EQUIPMENT[0], batchSizeL: 20, catalog: C, store, tuning });
+    return { style, recipe, stats: computeRecipeStats(recipe) };
+  };
+  const pct = (x: ReturnType<typeof make>, re: RegExp) =>
+    x.recipe.fermentables.filter((f) => re.test(f.name)).reduce((s, f) => s + x.stats.pctByUid[f.uid], 0);
+  const hasCaramel = (x: ReturnType<typeof make>) => x.recipe.fermentables.some((f) => f.type === 'caramelo' && f.colorEBC > 10);
+  const ids = ['american-ipa', 'double-ipa', 'ba-american-ipa', 'ba-west-coast-ipa', 'ba-double-ipa', 'ba-nz-ipa', 'ba-india-pale-lager', 'ba-american-black-ale'];
+
+  it.each(ids)('%s: sin caramelo con color y en el SRM (o apenas más clara), también con insumos de Distrines', (id) => {
+    for (const store of [undefined, 'Distrines']) {
+      const x = make(id, store);
+      expect(hasCaramel(x)).toBe(false);
+      expect(x.stats.srm).toBeGreaterThanOrEqual(x.style.ranges.srm[0] - 0.6);
+      expect(x.stats.srm).toBeLessThanOrEqual(x.style.ranges.srm[1] + 0.5);
+    }
+  });
+
+  it('pedir más color o menos densidad no sube el Munich ni agrega caramelo', () => {
+    for (const t of [{ srmPos: 1 }, { ogPos: 0 }]) {
+      const x = make('american-ipa', undefined, t);
+      expect(hasCaramel(x)).toBe(false);
+      expect(pct(x, /Munich/)).toBeLessThan(8);
+    }
+  });
+
+  it('si una IPA queda clara lo avisa como idea y sugiere Carafa Special, no caramelo', () => {
+    const { style, recipe, stats } = make('american-ipa');
+    const s = analyzeRecipe({ recipe, stats, style, catalog: C }).find((x) => x.area === 'color')!;
+    expect(s.severity).toBe('idea');
+    expect(s.actions!.map((a) => a.label).join()).toMatch(/Carafa/);
+    expect(computeRecipeStats(s.actions![0].apply(recipe)).srm).toBeGreaterThanOrEqual(6);
+    expect(s.actions!.map((a) => a.label).join()).not.toMatch(/Cara(munich|mel)/);
   });
 });

@@ -158,7 +158,8 @@ describe('rutas de diseño', () => {
 
   it('compatibilidad con el estilo: fórmula explícita', () => {
     const r = generateFromStyle({ style: style('american-ipa'), equipment: eq, catalog: C });
-    const s = computeRecipeStats(r);
+    // La receta guía queda a propósito algo más clara que el rango: aquí se fija el color.
+    const s = { ...computeRecipeStats(r), srm: 7 };
     expect(styleCompatibility(s, style('american-ipa')).score).toBe(100);
     const off = styleCompatibility({ ...s, ibu: 20 }, style('american-ipa'));
     expect(off.score).toBe(80);

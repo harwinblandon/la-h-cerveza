@@ -147,13 +147,14 @@ export function analyzeRecipe({ recipe, stats, style, catalog, sourceWater, targ
     }
 
     // Color
-    if (stats.srm < R.srm[0] - 0.5 || stats.srm > R.srm[1] + 0.5) {
-      const target = nearEdge(stats.srm, R.srm);
+    const keepPale = !!style.guide.paleMalt && stats.srm < R.srm[0];
+    if (keepPale || stats.srm < R.srm[0] - 0.5 || stats.srm > R.srm[1] + 0.5) {
+      const target = keepPale ? R.srm[0] + 0.2 : nearEdge(stats.srm, R.srm);
       const actions: Suggestion['actions'] = [];
       const hasColor = recipe.fermentables.some((f) => f.colorEBC >= 10 && f.type !== 'base' && f.type !== 'adjunto');
-      if (hasColor) actions.push({ label: `Ajustar maltas de color a ${target.toFixed(1)} SRM`, apply: (r) => roundRecipe(fitColor(r, target)) });
+      if (hasColor && !keepPale) actions.push({ label: `Ajustar maltas de color a ${target.toFixed(1)} SRM`, apply: (r) => roundRecipe(fitColor(r, target)) });
       if (stats.srm < R.srm[0]) {
-        const pick = target > 18 ? 'carafa-2' : target > 9 ? 'caramunich-2' : 'caramunich-1';
+        const pick = keepPale || target > 18 ? 'carafa-2' : target > 9 ? 'caramunich-2' : 'caramunich-1';
         const cand = byId(catalog.fermentables, pick);
         if (cand) {
           const kg = kgForSrm(recipe, stats, cand.colorEBC, target);
@@ -166,11 +167,13 @@ export function analyzeRecipe({ recipe, stats, style, catalog, sourceWater, targ
         }
       }
       add({
-        severity: 'aviso',
+        severity: keepPale ? 'idea' : 'aviso',
         area: 'color',
         title: stats.srm < R.srm[0] ? 'Más clara que el estilo' : 'Más oscura que el estilo',
         detail: `${stats.srm.toFixed(1)} SRM (${f0(stats.ebc)} EBC); el estilo pide ${R.srm[0]}–${R.srm[1]} SRM.${
-          stats.srm < R.srm[0] && target > 18
+          keepPale
+            ? ' En este estilo es preferible dejarla clara que sumar caramelo. Si quieres más color, basta una pizca de Carafa Special.'
+            : stats.srm < R.srm[0] && target > 18
             ? ' Para oscurecer sin agregar tostado áspero, usa Carafa Special (desamargada).'
             : ''
         }`,

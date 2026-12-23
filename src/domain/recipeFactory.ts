@@ -375,8 +375,9 @@ export function generateFromStyle(o: GenerateOptions): Recipe {
 
   // 2. Color: a la posición pedida, o al borde del rango si se sale.
   const srm = recipeSrm(r.fermentables, computeRecipeStats(r).water.postBoilColdL);
-  if (t.srmPos !== undefined) r = fitColor(r, atPos(style.ranges.srm, t.srmPos));
-  else if (srm < style.ranges.srm[0] || srm > style.ranges.srm[1]) r = fitColor(r, nearEdge(srm, style.ranges.srm));
+  const srmGoal = t.srmPos !== undefined ? atPos(style.ranges.srm, t.srmPos) : nearEdge(srm, style.ranges.srm);
+  // En una IPA es preferible quedar algo clara que subir caramelo o Munich para ganar color.
+  if (srmGoal !== srm && !(style.guide.paleMalt && srmGoal > srm)) r = fitColor(r, srmGoal);
   r.fermentables = r.fermentables.map((f) => ({ ...f, amountKg: roundKg(f.amountKg) }));
 
   // 3. Levadura y macerado (afectan la FG).

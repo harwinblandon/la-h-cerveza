@@ -372,6 +372,8 @@ export interface Style {
   /** Guía para generar una receta base. */
   guide: {
     grains: StyleGrainHint[];
+    /** Malta clara y limpia: si queda más clara que el rango, no se compensa con caramelo ni Munich. */
+    paleMalt?: boolean;
     hops: StyleHopHint[];
     yeastFamilies: string[];
     hopOrigins: string[];

@@ -4,7 +4,8 @@ import { STYLE_BY_ID } from './styles';
 // Rangos según la guía de estilos de la Brewers Association 2026 (OG, FG, IBU, SRM, ABV).
 // Las descripciones son resúmenes propios; consulta la guía oficial para juzgar.
 // Donde la guía no fija un rango ("varía con el estilo"), se usa el del estilo base
-// y queda marcado en openRanges. La receta guía sale del estilo BJCP más cercano.
+// y queda marcado en openRanges. La receta guía sale del estilo BJCP más cercano,
+// salvo las maltas de GRAINS.
 
 type Rg = [number, number] | null;
 type Row = [n: number, id: string, name: string, nameEn: string, category: string, base: string, r: [Rg, Rg, Rg, Rg, Rg], description: string, yeastFamilies?: string[]];
@@ -181,6 +182,18 @@ const rows: Row[] = [
   [169, "ba-non-alcohol", "Bebida de malta sin alcohol", "Non-Alcohol Malt Beverage", "Híbridas y especiales", "american-light-lager", [null, null, null, null, null], "Menos de 0,5 % de alcohol; rangos según el estilo base."],
 ];
 
+const g = (ingredientId: string, pct: number) => ({ ingredientId, pct });
+
+/** Maltas propias cuando las del estilo base no corresponden al color o al carácter. */
+const GRAINS: Record<string, Pick<Style['guide'], 'grains' | 'paleMalt'>> = {
+  'ba-west-coast-ipa': { paleMalt: true, grains: [g('pilsner-wey', 50), g('pale-2row', 45), g('dextrose', 5)] },
+  'ba-double-ipa': { paleMalt: true, grains: [g('pale-2row', 92), g('dextrose', 8)] },
+  'ba-nz-ipa': { paleMalt: true, grains: [g('pale-2row', 97), g('carafoam', 3)] },
+  'ba-india-pale-lager': { paleMalt: true, grains: [g('pilsner-wey', 70), g('pale-2row', 27), g('carafoam', 3)] },
+  // Carafa Special: color negro sin el tostado áspero de una Stout.
+  'ba-american-black-ale': { paleMalt: false, grains: [g('pale-2row', 85), g('munich-1-wey', 5), g('carafa-3', 10)] },
+};
+
 const KEYS = ['og', 'fg', 'ibu', 'srm', 'abv'] as const;
 
 export const BA_STYLES: Style[] = rows.map(([n, id, name, nameEn, category, base, r, description, yeastFamilies]) => {
@@ -203,6 +216,6 @@ export const BA_STYLES: Style[] = rows.map(([n, id, name, nameEn, category, base
     openRanges: openRanges.length ? openRanges : undefined,
     ranges,
     description,
-    guide: yeastFamilies ? { ...b.guide, yeastFamilies } : b.guide,
+    guide: { ...b.guide, ...GRAINS[id], ...(yeastFamilies && { yeastFamilies }) },
   };
 });
